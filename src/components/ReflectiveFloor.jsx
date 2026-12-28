@@ -36,7 +36,7 @@ function useShadowTexture() {
 }
 
 /** Glossy black planar mirror (real re-rendered reflection) with soft contact shadows. */
-export default function ReflectiveFloor() {
+export default function ReflectiveFloor({ isMobile }) {
   const noise = useNoiseTexture()
   const shadow = useShadowTexture()
   return (
@@ -44,8 +44,8 @@ export default function ReflectiveFloor() {
       <mesh rotation-x={-Math.PI / 2} position-y={0}>
         <planeGeometry args={[400, 400]} />
         <MeshReflectorMaterial
-          resolution={1024}
-          blur={[160, 40]}
+          resolution={isMobile ? 512 : 1024}
+          blur={isMobile ? [90, 24] : [160, 40]}
           mixBlur={0.25}
           mixStrength={62}
           mixContrast={1.05}

@@ -16,12 +16,17 @@ const reveal = (text, start = 0, step = 0.16) =>
     </span>
   ))
 
-// Press R to replay the growth.
+// Press R (or tap Replay) to replay the growth.
 export default function App() {
   const [data, setData] = useState(null)
   const [playId, setPlayId] = useState(0)
   const [showClosing, setShowClosing] = useState(false)
+  const [isMobile, setIsMobile] = useState(() => Math.min(window.innerWidth, window.innerHeight) < 700)
   const handleReveal = useCallback(() => setShowClosing(true), [])
+  const handleReplay = useCallback(() => {
+    setShowClosing(false)
+    setPlayId((n) => n + 1)
+  }, [])
 
   useEffect(() => {
     loadFonts().then((stacks) => {
@@ -32,31 +37,38 @@ export default function App() {
       console.info(`[flower] ${flower.count} sentences · ${flower.languages} languages · ${(performance.now() - t0) | 0} ms`)
       setData({ atlas, flower })
     })
+    const onResize = () => setIsMobile(Math.min(window.innerWidth, window.innerHeight) < 700)
     const onKey = (e) => {
-      if (e.key === 'r' || e.key === 'R') {
-        setShowClosing(false)
-        setPlayId((n) => n + 1)
-      }
+      if (e.key === 'r' || e.key === 'R') handleReplay()
     }
+    window.addEventListener('resize', onResize)
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
+    return () => {
+      window.removeEventListener('resize', onResize)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [handleReplay])
 
   return (
     <>
       <Canvas
-        dpr={[1, 2]}
+        dpr={isMobile ? [1, 1.5] : [1, 2]}
         gl={{ antialias: false, powerPreference: 'high-performance' }}
         camera={{ fov: 38, near: 0.05, far: 250, position: [3, 2, 4] }}
       >
-        {data && <Experience key={playId} atlas={data.atlas} flower={data.flower} playId={playId} onReveal={handleReveal} />}
+        {data && <Experience key={playId} atlas={data.atlas} flower={data.flower} playId={playId} isMobile={isMobile} onReveal={handleReveal} />}
       </Canvas>
       {showClosing && (
-        <div className="closing">
-          <div className="closing-tag">29 December · 12:00 AM</div>
-          <h1 className="closing-title">{reveal('Happy Birthday, Zamil', 0.15, 0.26)}</h1>
-          <p className="closing-msg">{reveal('The Queen of Spades — a lovely tulip, a little funny, endlessly interesting, and utterly adorable.', 0.95, 0.14)}</p>
-        </div>
+        <>
+          <button type="button" className="replay-btn" onClick={handleReplay} aria-label="Replay animation">
+            <span aria-hidden="true">↺</span> Replay
+          </button>
+          <div className="closing">
+            <div className="closing-tag">29 December · 12:00 AM</div>
+            <h1 className="closing-title">{reveal('Happy Birthday, Zamil', 0.15, 0.26)}</h1>
+            <p className="closing-msg">{reveal('The Queen of Spades — a lovely tulip, a little funny, endlessly interesting, and utterly adorable.', 0.95, 0.14)}</p>
+          </div>
+        </>
       )}
     </>
   )

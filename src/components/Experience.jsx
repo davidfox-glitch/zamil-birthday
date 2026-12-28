@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import { EffectComposer, Bloom, Vignette } from '@react-three/postprocessing'
 import * as THREE from 'three'
 import TypographyFlower from './TypographyFlower'
@@ -22,7 +22,8 @@ function Lighting() {
   )
 }
 
-export default function Experience({ atlas, flower, playId, onReveal }) {
+export default function Experience({ atlas, flower, playId, isMobile, onReveal }) {
+  const { size } = useThree()
   const [free, setFree] = useState(false)
   const uniforms = useMemo(
     () => ({
@@ -34,6 +35,10 @@ export default function Experience({ atlas, flower, playId, onReveal }) {
     [flower]
   )
   const cam = useMemo(() => ({}), [])
+
+  // Keep the reflective floor just as visible when portrait framing pulls the camera back.
+  const aspect = size.width / Math.max(1, size.height)
+  const fogDensity = aspect < 1 ? Math.max(0.016, 0.03 * Math.min(1, aspect * 1.45)) : 0.03
 
   useLayoutEffect(() => {
     setFree(false)
@@ -59,15 +64,15 @@ export default function Experience({ atlas, flower, playId, onReveal }) {
   return (
     <>
       <color attach="background" args={['#070306']} />
-      <fogExp2 attach="fog" args={['#070306', 0.03]} />
+      <fogExp2 attach="fog" args={['#070306', fogDensity]} />
       <Lighting />
       <TypographyFlower atlas={atlas} flower={flower} uniforms={uniforms} />
       <ParticleSystem uniforms={uniforms} />
       <StarField uniforms={uniforms} />
       <Moon />
-      <ReflectiveFloor />
+      <ReflectiveFloor isMobile={isMobile} />
       <CameraController cam={cam} uniforms={uniforms} free={free} />
-      <EffectComposer multisampling={4}>
+      <EffectComposer multisampling={isMobile ? 0 : 4}>
         <Bloom mipmapBlur luminanceThreshold={0.86} luminanceSmoothing={0.2} intensity={0.35} radius={0.6} />
         <Vignette eskil={false} offset={0.3} darkness={0.6} />
       </EffectComposer>
