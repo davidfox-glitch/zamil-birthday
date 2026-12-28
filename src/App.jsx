@@ -18,6 +18,10 @@ const reveal = (text, start = 0, step = 0.16) =>
   ))
 
 const skipIntroByUrl = () => new URLSearchParams(window.location.search).has('seek')
+const DPR_MOBILE = [1, 1.5]
+const DPR_DESKTOP = [1, 2]
+const CANVAS_GL = { antialias: false, powerPreference: 'high-performance' }
+const CANVAS_CAMERA = { fov: 38, near: 0.05, far: 250, position: [3, 2, 4] }
 
 // Press R (or tap Replay) to replay the growth.
 export default function App() {
@@ -62,9 +66,9 @@ export default function App() {
   return (
     <>
       <Canvas
-        dpr={isMobile ? [1, 1.5] : [1, 2]}
-        gl={{ antialias: false, powerPreference: 'high-performance' }}
-        camera={{ fov: 38, near: 0.05, far: 250, position: [3, 2, 4] }}
+        dpr={isMobile ? DPR_MOBILE : DPR_DESKTOP}
+        gl={CANVAS_GL}
+        camera={CANVAS_CAMERA}
       >
         {data && started && (
           <Experience key={playId} atlas={data.atlas} flower={data.flower} playId={playId} isMobile={isMobile} onReveal={handleReveal} />

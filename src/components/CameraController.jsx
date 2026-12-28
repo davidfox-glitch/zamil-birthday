@@ -16,6 +16,7 @@ export default function CameraController({ cam, uniforms, free }) {
   const target = useRef(new THREE.Vector3(0, 1, 0))
   const curve = useMemo(() => new THREE.CubicBezierCurve3(STEM.P0, STEM.P1, STEM.P2, STEM.P3), [])
   const tmp = useMemo(() => new THREE.Vector3(), [])
+  const fixed = useMemo(() => new THREE.Vector3(), [])
 
   const view = useMemo(() => new URLSearchParams(window.location.search).get('view')?.split(',').map(Number), [])
   const aspect = size.width / Math.max(1, size.height)
@@ -32,7 +33,7 @@ export default function CameraController({ cam, uniforms, free }) {
     const portrait = THREE.MathUtils.clamp((1 - aspect) / 0.55, 0, 1)
     // keep the flower framed above the closing wish on narrow portrait screens
     const tyOffset = portrait * (1 - cam.follow) * 0.45
-    const fixed = new THREE.Vector3(0, cam.ty + tyOffset, 0)
+    fixed.set(0, cam.ty + tyOffset, 0)
     target.current.copy(fixed).lerp(tmp, cam.follow)
     const neededW = (0.9 + 2.6 * uniforms.uBloom.value) * Math.max(0.45, uniforms.uBudScale.value)
     const rForWidth = (neededW * 1.32) / (halfTan * Math.max(0.25, aspect))
