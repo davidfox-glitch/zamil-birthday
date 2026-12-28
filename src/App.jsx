@@ -5,6 +5,7 @@ import { loadFonts } from './utils/fonts'
 import { buildAtlas } from './utils/textAtlas'
 import { buildFlower } from './utils/petalCoordinates'
 import Experience from './components/Experience'
+import BackgroundMusic from './components/BackgroundMusic'
 
 // Each word is a span that slides and settles into its place, one after another.
 const reveal = (text, start = 0, step = 0.16) =>
@@ -58,17 +59,20 @@ export default function App() {
       >
         {data && <Experience key={playId} atlas={data.atlas} flower={data.flower} playId={playId} isMobile={isMobile} onReveal={handleReveal} />}
       </Canvas>
-      {showClosing && (
-        <>
-          <button type="button" className="replay-btn" onClick={handleReplay} aria-label="Replay animation">
+      <div className="hud-controls">
+        <BackgroundMusic />
+        {showClosing && (
+          <button type="button" className="hud-btn replay-btn" onClick={handleReplay} aria-label="Replay animation">
             <span aria-hidden="true">↺</span> Replay
           </button>
-          <div className="closing">
-            <div className="closing-tag">29 December · 12:00 AM</div>
-            <h1 className="closing-title">{reveal('Happy Birthday, Zamil', 0.15, 0.26)}</h1>
-            <p className="closing-msg">{reveal('The Queen of Spades — a lovely tulip, a little funny, endlessly interesting, and utterly adorable.', 0.95, 0.14)}</p>
-          </div>
-        </>
+        )}
+      </div>
+      {showClosing && (
+        <div className="closing">
+          <div className="closing-tag">29 December · 12:00 AM</div>
+          <h1 className="closing-title">{reveal('Happy Birthday, Zamil', 0.15, 0.26)}</h1>
+          <p className="closing-msg">{reveal('The Queen of Spades — a lovely tulip, a little funny, endlessly interesting, and utterly adorable.', 0.95, 0.14)}</p>
+        </div>
       )}
     </>
   )
