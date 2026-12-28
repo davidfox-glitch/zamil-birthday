@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
 
 const VIDEO_ID = 'uGE8TewobQs'
 const TARGET_VOLUME = 80
@@ -26,14 +26,14 @@ function loadYouTubeApi() {
 
 /**
  * Background YouTube audio ("Sent From Above").
- * Attempts immediate unmuted autoplay on load, falls back to muted pre-buffered
- * autoplay if the browser blocks sound, and unmutes on the very first touch/click
- * anywhere (capture phase so OrbitControls/canvas never swallows the gesture).
+ * Exposes `play()` via ref so the intro "Open your surprise" tap starts audio
+ * synchronously inside a real user gesture (works reliably on iOS, Android, and desktop).
  */
-export default function BackgroundMusic() {
+const BackgroundMusic = forwardRef(function BackgroundMusic({ started }, ref) {
   const hostRef = useRef(null)
   const playerRef = useRef(null)
   const userPausedRef = useRef(false)
+  const pendingPlayRef = useRef(false)
   const [ready, setReady] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [muted, setMuted] = useState(false)
@@ -50,6 +50,8 @@ export default function BackgroundMusic() {
   }, [])
 
   const startWithSound = useCallback(() => {
+    userPausedRef.current = false
+    pendingPlayRef.current = true
     const p = playerRef.current
     if (!p) return
     try {
@@ -57,14 +59,16 @@ export default function BackgroundMusic() {
       p.setVolume?.(TARGET_VOLUME)
       p.playVideo?.()
       setMuted(false)
+      setFailed(false)
     } catch {
-      // ignore until player is ready
+      // will retry in onReady if player is still initializing
     }
   }, [])
 
+  useImperativeHandle(ref, () => ({ play: startWithSound }), [startWithSound])
+
   useEffect(() => {
     let cancelled = false
-    let fallbackTimer = null
     loadYouTubeApi().then((YT) => {
       if (cancelled || !hostRef.current) return
       const mount = document.createElement('div')
@@ -74,14 +78,13 @@ export default function BackgroundMusic() {
         height: '200',
         videoId: VIDEO_ID,
         playerVars: {
-          autoplay: 1,
+          autoplay: 0,
           controls: 0,
           disablekb: 1,
           fs: 0,
           iv_load_policy: 3,
           loop: 1,
           modestbranding: 1,
-          mute: 0,
           playsinline: 1,
           playlist: VIDEO_ID,
           rel: 0,
@@ -92,34 +95,22 @@ export default function BackgroundMusic() {
             if (cancelled) return
             const p = e.target
             setReady(true)
-            // First try unmuted autoplay (works whenever the browser allows it).
             try {
               p.setVolume(TARGET_VOLUME)
-              p.unMute()
-              p.playVideo()
-            } catch {
-              // ignored — handled by fallback below
-            }
-            // If browser blocked unmuted autoplay, pre-buffer muted so first touch has instant sound.
-            fallbackTimer = setTimeout(() => {
-              if (cancelled || userPausedRef.current) return
-              try {
-                if (p.getPlayerState() !== YT.PlayerState.PLAYING) {
-                  p.mute()
-                  p.playVideo()
-                  setMuted(true)
-                } else {
-                  syncAudible(p)
-                }
-              } catch {
-                // ignore
+              // If the user already tapped "Open" (or we skipped intro via ?seek=), start right away.
+              if (pendingPlayRef.current && !userPausedRef.current) {
+                p.unMute()
+                p.playVideo()
               }
-            }, 350)
+            } catch {
+              // ignore
+            }
           },
           onStateChange: (e) => {
             if (cancelled) return
             const s = e.data
             if (s === YT.PlayerState.PLAYING) {
+              pendingPlayRef.current = false
               setPlaying(true)
               setFailed(false)
               syncAudible(e.target)
@@ -145,7 +136,6 @@ export default function BackgroundMusic() {
     })
     return () => {
       cancelled = true
-      if (fallbackTimer) clearTimeout(fallbackTimer)
       try {
         playerRef.current?.destroy?.()
       } catch {
@@ -155,10 +145,10 @@ export default function BackgroundMusic() {
     }
   }, [syncAudible])
 
-  // Unlock sound on the very first interaction anywhere (capture phase avoids canvas swallowing it).
+  // Fallback: if the player wasn't ready on the opening tap, unlock on the next touch/click anywhere.
   useEffect(() => {
     const audible = playing && !muted
-    if (!ready || audible || failed) return
+    if (!started || !ready || audible || failed) return
     const unlock = (e) => {
       if (e.target?.closest?.('.hud-controls')) return
       if (userPausedRef.current) return
@@ -177,7 +167,7 @@ export default function BackgroundMusic() {
       window.removeEventListener('click', unlock, opts)
       window.removeEventListener('keydown', unlock, opts)
     }
-  }, [ready, playing, muted, failed, startWithSound])
+  }, [started, ready, playing, muted, failed, startWithSound])
 
   const audible = playing && !muted
 
@@ -186,6 +176,7 @@ export default function BackgroundMusic() {
     if (!p || !ready) return
     if (audible) {
       userPausedRef.current = true
+      pendingPlayRef.current = false
       try {
         p.pauseVideo?.()
       } catch {
@@ -193,8 +184,6 @@ export default function BackgroundMusic() {
       }
       setPlaying(false)
     } else {
-      userPausedRef.current = false
-      setFailed(false)
       startWithSound()
     }
   }
@@ -202,17 +191,21 @@ export default function BackgroundMusic() {
   return (
     <>
       <div ref={hostRef} className="yt-audio-host" aria-hidden="true" />
-      <button
-        type="button"
-        className={`hud-btn music-btn${!audible && ready && !failed ? ' is-hint' : ''}`}
-        onClick={handleToggle}
-        aria-label={audible ? 'Pause background music' : 'Turn on background music'}
-        aria-pressed={audible}
-        disabled={!ready && !failed}
-      >
-        <span aria-hidden="true">{audible ? '♫' : '♪'}</span>
-        <span>{failed ? 'Music unavailable' : audible ? 'Playing' : 'Music'}</span>
-      </button>
+      {started && (
+        <button
+          type="button"
+          className={`hud-btn music-btn${!audible && ready && !failed ? ' is-hint' : ''}`}
+          onClick={handleToggle}
+          aria-label={audible ? 'Pause background music' : 'Turn on background music'}
+          aria-pressed={audible}
+          disabled={!ready && !failed}
+        >
+          <span aria-hidden="true">{audible ? '♫' : '♪'}</span>
+          <span>{failed ? 'Music unavailable' : audible ? 'Playing' : 'Music'}</span>
+        </button>
+      )}
     </>
   )
-}
+})
+
+export default BackgroundMusic
