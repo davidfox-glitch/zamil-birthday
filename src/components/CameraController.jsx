@@ -44,6 +44,7 @@ export default function CameraController({ cam, uniforms, free }) {
       target.current.z + r * Math.cos(el) * Math.cos(az)
     )
     camera.lookAt(target.current)
+    camera.updateMatrixWorld()
   })
 
   useEffect(() => {

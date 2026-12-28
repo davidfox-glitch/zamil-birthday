@@ -69,9 +69,10 @@ export default function Experience({ atlas, flower, playId, isMobile, onReveal }
       <TypographyFlower atlas={atlas} flower={flower} uniforms={uniforms} />
       <ParticleSystem uniforms={uniforms} />
       <StarField uniforms={uniforms} />
-      <Moon />
       <ReflectiveFloor isMobile={isMobile} />
+      {/* Update camera before Moon so Moon never lags behind on slower mobile GPUs */}
       <CameraController cam={cam} uniforms={uniforms} free={free} />
+      <Moon />
       <EffectComposer multisampling={isMobile ? 0 : 4}>
         <Bloom mipmapBlur luminanceThreshold={0.86} luminanceSmoothing={0.2} intensity={0.35} radius={0.6} />
         <Vignette eskil={false} offset={0.3} darkness={0.6} />

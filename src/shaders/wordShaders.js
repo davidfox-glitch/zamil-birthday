@@ -125,15 +125,15 @@ export const solidFragment = fragHead + /* glsl */ `
     if (vVis < 0.002) discard;
     vec2 uv = atlasUv();
     float a = texture2D(uMap, uv).a;
-    // keep thin strokes from vanishing in small mip levels
+    // keep thin strokes from vanishing in small mip levels (clamp away from 0 to avoid log2 NaN on mobile GPUs)
     vec2 dx = dFdx(uv * uAtlasSize), dy = dFdy(uv * uAtlasSize);
-    float lod = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy))));
+    float lod = max(0.0, 0.5 * log2(max(1e-6, max(dot(dx, dx), dot(dy, dy)))));
     a *= 1.0 + lod * 0.28;
     float th = mix(1.0, 0.42, vVis);
     float cov = smoothstep(th - 0.14, th + 0.14, a);
-    if (cov < 0.01) discard;
+    if (cov < 0.36) discard;
     vec3 col = vColor * (1.0 + 0.45 * vFly) + vec3(1.0, 0.9, 0.75) * 0.1 * vFly;
-    gl_FragColor = vec4(col, cov);
+    gl_FragColor = vec4(col, 1.0);
   }
 `
 
