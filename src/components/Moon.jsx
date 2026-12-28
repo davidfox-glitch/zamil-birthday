@@ -106,14 +106,15 @@ export default function Moon() {
     material.uniforms.uTime.value += Math.min(dt, 0.05)
     const d = 12
     const halfH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * d
-    const aspect = size.width / Math.max(1, size.height)
+    const aspect = camera.aspect || size.width / Math.max(1, size.height)
     const halfW = halfH * aspect
     const isPortrait = aspect < 0.85
-    const s = isPortrait ? Math.min(halfW * 0.66, halfH * 0.46) : Math.min(halfW * 1.15, halfH * 0.75) // keep it balanced on portrait & landscape
+    const s = isPortrait ? Math.min(halfW * 0.56, halfH * 0.34) : Math.min(halfW * 0.9, halfH * 0.68)
     const t = state.clock.elapsedTime
-    // a very slow float in the upper-right sky
-    const x = halfW - s * (isPortrait ? 0.62 : 0.55) + Math.sin(t * 0.13) * 0.02 * halfH
-    const y = halfH - s * (isPortrait ? 0.48 : 0.42) + Math.cos(t * 0.11) * 0.015 * halfH
+    // Guaranteed safe upper-right placement on every aspect ratio (never clipped off the right edge).
+    const x = halfW * (isPortrait ? 0.60 : 0.78) + Math.sin(t * 0.13) * 0.015 * halfH
+    const y = halfH * (isPortrait ? 0.78 : 0.68) + Math.cos(t * 0.11) * 0.012 * halfH
+    camera.updateMatrixWorld()
     tmp.set(x, y, -d).applyQuaternion(camera.quaternion).add(camera.position)
     m.position.copy(tmp)
     m.quaternion.copy(camera.quaternion)

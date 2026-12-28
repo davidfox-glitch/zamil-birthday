@@ -131,7 +131,7 @@ export const solidFragment = fragHead + /* glsl */ `
     a *= 1.0 + lod * 0.28;
     float th = mix(1.0, 0.42, vVis);
     float cov = smoothstep(th - 0.14, th + 0.14, a);
-    if (cov < 0.36) discard;
+    if (cov < 0.24) discard;
     vec3 col = vColor * (1.0 + 0.45 * vFly) + vec3(1.0, 0.9, 0.75) * 0.1 * vFly;
     gl_FragColor = vec4(col, 1.0);
   }

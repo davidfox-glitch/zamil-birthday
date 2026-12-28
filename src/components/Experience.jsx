@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { EffectComposer, Bloom, Vignette } from '@react-three/postprocessing'
 import * as THREE from 'three'
@@ -22,9 +22,12 @@ function Lighting() {
   )
 }
 
-export default function Experience({ atlas, flower, playId, isMobile, onReveal }) {
+export default function Experience({ atlas, flower, playId, started = true, isMobile, onReveal }) {
   const { size } = useThree()
   const [free, setFree] = useState(false)
+  const tlRef = useRef(null)
+  const startedRef = useRef(started)
+  startedRef.current = started
   const uniforms = useMemo(
     () => ({
       uTime: { value: 0 }, uGrow: { value: 0 }, uAssemble: { value: 0 }, uBudScale: { value: 0.16 },
@@ -43,6 +46,7 @@ export default function Experience({ atlas, flower, playId, isMobile, onReveal }
   useLayoutEffect(() => {
     setFree(false)
     const tl = createGrowthTimeline(uniforms, cam, { onComplete: () => setFree(true), onReveal })
+    tlRef.current = tl
     // dev helpers: ?seek=12 jumps into the growth, &pause freezes it there
     const q = new URLSearchParams(window.location.search)
     const seek = Number(q.get('seek'))
@@ -50,15 +54,27 @@ export default function Experience({ atlas, flower, playId, isMobile, onReveal }
       tl.seek(seek)
       if (q.has('pause')) tl.pause()
       if (seek >= 25.4) onReveal?.()
+    } else if (!startedRef.current) {
+      // Hold at t=0 while warming up WebGL behind the intro overlay.
+      tl.pause(0)
     }
-    return () => tl.kill()
+    return () => {
+      tlRef.current = null
+      tl.kill()
+    }
   }, [uniforms, cam, playId, onReveal])
+
+  useEffect(() => {
+    if (started && tlRef.current && tlRef.current.paused() && !new URLSearchParams(window.location.search).has('pause')) {
+      tlRef.current.play(0)
+    }
+  }, [started])
 
   useFrame((_, dt) => {
     const d = Math.min(dt, 0.05)
     uniforms.uTime.value += d
     // slow spin of the flower, starting once the bloom has settled
-    uniforms.uSpin.value += d * 0.11 * uniforms.uSway.value
+    if (startedRef.current) uniforms.uSpin.value += d * 0.11 * uniforms.uSway.value
   })
 
   return (

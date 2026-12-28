@@ -27,6 +27,7 @@ const CANVAS_CAMERA = { fov: 38, near: 0.05, far: 250, position: [3, 2, 4] }
 export default function App() {
   const [data, setData] = useState(null)
   const [started, setStarted] = useState(skipIntroByUrl)
+  const [introGone, setIntroGone] = useState(skipIntroByUrl)
   const [playId, setPlayId] = useState(0)
   const [showClosing, setShowClosing] = useState(false)
   const [isMobile, setIsMobile] = useState(() => Math.min(window.innerWidth, window.innerHeight) < 700)
@@ -47,7 +48,8 @@ export default function App() {
       const atlas = buildAtlas(languages, stacks)
       const small = Math.min(window.innerWidth, window.innerHeight) < 700
       const t0 = performance.now()
-      const flower = buildFlower(atlas.entries, { density: small ? 0.6 : 1 })
+      // Keep mobile lush and close to desktop density so petals feel full and velvety.
+      const flower = buildFlower(atlas.entries, { density: small ? 0.92 : 1 })
       console.info(`[flower] ${flower.count} sentences · ${flower.languages} languages · ${(performance.now() - t0) | 0} ms`)
       setData({ atlas, flower })
     })
@@ -63,6 +65,12 @@ export default function App() {
     }
   }, [handleReplay])
 
+  useEffect(() => {
+    if (!started || introGone) return
+    const timer = setTimeout(() => setIntroGone(true), 900)
+    return () => clearTimeout(timer)
+  }, [started, introGone])
+
   return (
     <>
       <Canvas
@@ -70,8 +78,17 @@ export default function App() {
         gl={CANVAS_GL}
         camera={CANVAS_CAMERA}
       >
-        {data && started && (
-          <Experience key={playId} atlas={data.atlas} flower={data.flower} playId={playId} isMobile={isMobile} onReveal={handleReveal} />
+        {/* Mount behind the intro overlay so shaders, mirror FBO, and bloom pre-compile with zero glitch. */}
+        {data && (
+          <Experience
+            key={playId}
+            atlas={data.atlas}
+            flower={data.flower}
+            playId={playId}
+            started={started}
+            isMobile={isMobile}
+            onReveal={handleReveal}
+          />
         )}
       </Canvas>
       <div className="hud-controls">
@@ -82,8 +99,8 @@ export default function App() {
           </button>
         )}
       </div>
-      {!started && (
-        <div className="intro-overlay" role="dialog" aria-label="Open birthday card">
+      {!introGone && (
+        <div className={`intro-overlay${started ? ' is-leaving' : ''}`} role="dialog" aria-label="Open birthday card">
           <div className="intro-card">
             <div className="intro-tag">29 December · 12:00 AM</div>
             <h1 className="intro-title">For Zamil</h1>

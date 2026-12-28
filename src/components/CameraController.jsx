@@ -21,23 +21,25 @@ export default function CameraController({ cam, uniforms, free }) {
   const view = useMemo(() => new URLSearchParams(window.location.search).get('view')?.split(',').map(Number), [])
   const aspect = size.width / Math.max(1, size.height)
   const halfTan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
-  const revealMinR = (3.5 * 1.32) / (halfTan * Math.max(0.25, aspect))
-  const maxDist = Math.max(32, revealMinR * 1.45)
+  const revealMinR = (3.5 * 1.38) / (halfTan * Math.max(0.25, aspect))
+  const maxDist = Math.max(34, revealMinR * 1.45)
 
   useFrame(() => {
     if (free) return
     if (view) Object.assign(cam, { radius: view[0], az: view[1], el: view[2], ty: view[3], follow: 0 })
-    // follow the bud as the stem lifts it; on portrait screens fit the current bloom width cleanly
+    // follow the bud as the stem lifts it; keep the full bloom cleanly inside both portrait & wide screens
     curve.getPoint(uniforms.uGrow.value, tmp)
     tmp.y += 0.3 + 0.5 * uniforms.uBudScale.value
     const portrait = THREE.MathUtils.clamp((1 - aspect) / 0.55, 0, 1)
-    // keep the flower framed above the closing wish on narrow portrait screens
-    const tyOffset = portrait * (1 - cam.follow) * 0.45
+    // nudge portrait slightly down so the petals stay clear of the upper-right moon
+    const tyOffset = portrait * (1 - cam.follow) * 0.75
     fixed.set(0, cam.ty + tyOffset, 0)
     target.current.copy(fixed).lerp(tmp, cam.follow)
     const neededW = (0.9 + 2.6 * uniforms.uBloom.value) * Math.max(0.45, uniforms.uBudScale.value)
-    const rForWidth = (neededW * 1.32) / (halfTan * Math.max(0.25, aspect))
-    const r = view ? cam.radius : Math.max(cam.radius, rForWidth)
+    const rForWidth = (neededW * 1.38) / (halfTan * Math.max(0.25, aspect))
+    // ensure wide/short laptop screens never crop the top of the bloom during the reveal
+    const rForTop = ((9.3 - target.current.y) / halfTan) * (1 - cam.follow)
+    const r = view ? cam.radius : Math.max(cam.radius, rForWidth, rForTop)
     const az = cam.az * DEG, el = cam.el * DEG
     camera.position.set(
       target.current.x + r * Math.cos(el) * Math.sin(az),
